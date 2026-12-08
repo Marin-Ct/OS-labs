@@ -1,0 +1,25 @@
+Lab 13 - Semaphores in Your Own Kernel
+Catana Marin, FAF-241
+
+1. One line costs 31 system calls: mix writes it one letter at a time with
+   write(1, p, 1) (30 letters + the new line). xv6 runs on 3 CPUs, so the two
+   processes run at the same time, and between any two of these calls the other
+   process can make its own write. Each write is whole, but the line is not, so the
+   letters of the two processes mix (AbAbAb...).
+
+2. In lines():  "if (uselock) sem_down(3);"  before the inner loop and
+                "if (uselock) sem_up(3);"    after it.
+   Semaphore 3 starts at 1, so it is a lock: only one process at a time is between
+   sem_down and sem_up, where the whole line (all 31 writes) is printed.
+
+3. sem_up calls wakeup(s), which wakes EVERY process sleeping on that address, but
+   it adds only one unit. The first one to take the spinlock takes the unit and the
+   value goes back to 0; the others wake up, find 0 and must sleep again. With "if"
+   they would not check again and the value would go to -1, letting two pass.
+   A process can also come back from sleep() because it was killed.
+
+4. sem_up must acquire(&s->lock) before it can add 1 and call wakeup. If sem_down
+   slept holding that spinlock, sem_up would spin forever waiting for it and never
+   wake the sleeper: a deadlock. In this kernel it panics even earlier: holding a
+   spinlock keeps interrupts off, and sched() allows only p->lock to be held, so it
+   stops with panic("sched locks").
